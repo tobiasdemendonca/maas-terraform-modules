@@ -1,0 +1,26 @@
+# Copy to terragrunt.values.hcl and edit. Secrets are not set here; see
+# .env.sample for LXD_TRUST_TOKEN, MAAS_ADMIN_PASSWORD and the S3 keys.
+
+# === Required ===
+# The API endpoint URL that Juju uses to communicate with LXD.
+lxd_address = "https://10.10.0.1:8443"
+
+# === Optional (defaults shown) ===
+# Git ref of this repository for the units and modules. Pin to a release tag.
+# catalog_ref = "main"
+# The name of the Juju controller to bootstrap.
+# controller_name = "maas-controller"
+# The LXD project in which to create the VMs for Juju.
+# lxd_project = "default"
+# The MAAS admin SSH key source, e.g. "gh:<gh-username>" or "lp:<launchpad-id>".
+# admin_ssh_import = ""
+# The MAAS URL to use for the MAAS API, e.g. "http://maas.test/MAAS".
+# maas_url = ""
+# The Virtual IP to use for HA MAAS, e.g. "10.10.10.100".
+# virtual_ip = ""
+# TLS certificate, key and CA certificate paths for MAAS TLS mode.
+# ssl_cert_path   = ""
+# ssl_key_path    = ""
+# ssl_cacert_path = ""
+# The file path of the S3 CA chain, used for HTTPS validation of backups.
+# s3_ca_chain_file_path = ""

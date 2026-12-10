@@ -1,0 +1,20 @@
+# Copy to terragrunt.values.hcl and edit. Secrets are not set here; export
+# JUJU_PASSWORD and MAAS_ADMIN_PASSWORD instead.
+
+# === Required ===
+# Controller API endpoints (`juju show-controller` api-endpoints).
+juju_controller_addresses = ["10.10.0.2:17070"]
+# Controller username.
+juju_username = "admin"
+# Controller CA certificate (`juju show-controller` ca-cert).
+juju_ca_certificate = <<-EOT
+  -----BEGIN CERTIFICATE-----
+  ...
+  -----END CERTIFICATE-----
+EOT
+# UUID of the existing model to deploy into (`juju show-model`).
+model_uuid = "00000000-0000-0000-0000-000000000000"
+
+# === Optional (defaults shown) ===
+# Git ref of this repository for the unit and module. Pin to a release tag.
+# catalog_ref = "main"

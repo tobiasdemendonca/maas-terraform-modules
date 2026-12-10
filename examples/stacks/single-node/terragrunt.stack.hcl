@@ -1,3 +1,13 @@
+// Non-secret settings come from terragrunt.values.hcl next to this file; copy
+// terragrunt.values.hcl.sample to get started. Secrets are read from
+// environment variables: LXD_TRUST_TOKEN and MAAS_ADMIN_PASSWORD.
+
+locals {
+  // Git ref of this repository used for both the units and the modules they wrap.
+  // Pin this to a release tag for real deployments.
+  catalog_ref = try(values.catalog_ref, "main")
+}
+
 unit "juju_bootstrap" {
   // This unit comes from the official Juju Terraform controller catalog.
   // You'll typically want to pin this to a particular release of that repo.
@@ -11,7 +21,7 @@ unit "juju_bootstrap" {
 
     // Required variables
     // The name of the Juju controller to bootstrap.
-    name = "maas-controller"
+    name = try(values.controller_name, "maas-controller")
     // Number of controller units to deploy. Keep at 1 for a single controller.
     controller_num_units = 1
 
@@ -21,10 +31,10 @@ unit "juju_bootstrap" {
       name       = "maascloud"
       type       = "lxd"
       // The API endpoint URL that Juju should use to communicate with LXD.
-      endpoint = get_env("LXD_ADDRESS")
+      endpoint = values.lxd_address
       region = {
         name     = "default"
-        endpoint = get_env("LXD_ADDRESS")
+        endpoint = values.lxd_address
       }
     }
 
@@ -69,17 +79,18 @@ unit "juju_bootstrap" {
 }
 
 unit "maas_deploy" {
-  // You'll typically want to pin this to a particular version of your catalog repo.
-  // e.g.
-  // source = "git::git@github.com:canonical/charmed-maas-terraform-deployment.git//units/maas-deploy?ref=v0.1.0"
-  source = "../../../units/maas-deploy"
+  // A Git URL rather than a relative path, so this stack keeps working when it is
+  // copied out of this repository (e.g. scaffolded with `terragrunt catalog`).
+  // To test local changes to the units, run with
+  // --source-map "git::https://github.com/canonical/charmed-maas-terraform-deployment.git=<path to your clone>"
+  source = "git::https://github.com/canonical/charmed-maas-terraform-deployment.git//units/maas-deploy?ref=${local.catalog_ref}"
 
   path = "maas-deploy"
 
   values = {
     // This version here is used as the version passed down to the unit
     // to use when fetching the OpenTofu/Terraform module.
-    version = "main"
+    version = local.catalog_ref
 
     // Dependencies
     juju_bootstrap_path = "../juju-bootstrap"
@@ -90,7 +101,7 @@ unit "maas_deploy" {
     // Optional variables
     // Uncomment and complete to customize. Defaults are shown where defined in variables.tf.
     // The LXD project in which to create the VMs for Juju
-    lxd_project = get_env("LXD_PROJECT_MAAS_MACHINES", "default")
+    lxd_project = try(values.lxd_project, "default")
     // Map of additional model configuration parameters (e.g., http-proxy, https-proxy, no-proxy, etc.)
     // model_config = ...
     // Example:
@@ -217,17 +228,16 @@ unit "maas_deploy" {
 }
 
 unit "maas_config" {
-  // You'll typically want to pin this to a particular version of your catalog repo.
-  // e.g.
-  // source = "git::git@github.com:canonical/charmed-maas-terraform-deployment.git//units/maas-config?ref=v0.1.0"
-  source = "../../../units/maas-config"
+  // A Git URL rather than a relative path, so this stack keeps working when it is
+  // copied out of this repository (e.g. scaffolded with `terragrunt catalog`).
+  source = "git::https://github.com/canonical/charmed-maas-terraform-deployment.git//units/maas-config?ref=${local.catalog_ref}"
 
   path = "maas-config"
 
   values = {
     // This version here is used as the version passed down to the unit
     // to use when fetching the OpenTofu/Terraform module.
-    version = "main"
+    version = local.catalog_ref
 
     // Dependencies
     maas_deploy_path = "../maas-deploy"
@@ -287,6 +297,6 @@ unit "maas_config" {
     // A set of node scripts to create, where each set item points to the script file path relative to node_scripts_location
     node_scripts = ["testing-script.sh"]
     // The path in disk where node script files are located
-    node_scripts_location = "${get_terragrunt_dir()}/../resources"
+    node_scripts_location = "${get_terragrunt_dir()}/resources"
   }
 }

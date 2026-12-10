@@ -1,0 +1,14 @@
+# Copy to terragrunt.values.hcl and edit. Secrets are not set here; export
+# LXD_TRUST_TOKEN and MAAS_ADMIN_PASSWORD instead.
+
+# === Required ===
+# The API endpoint URL that Juju uses to communicate with LXD.
+lxd_address = "https://10.10.0.1:8443"
+
+# === Optional (defaults shown) ===
+# Git ref of this repository for the units and modules. Pin to a release tag.
+# catalog_ref = "main"
+# The name of the Juju controller to bootstrap.
+# controller_name = "maas-controller"
+# The LXD project in which to create the VMs for Juju.
+# lxd_project = "default"

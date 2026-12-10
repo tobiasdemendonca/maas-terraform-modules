@@ -32,9 +32,8 @@ if [ "$SMOKE_TEST" != "true" ]; then
   git clone https://github.com/canonical/terraform-provider-maas.git || true
 fi
 
-# Export common environment variables for both stacks
+# Export common secrets for both stacks
 export MAAS_ADMIN_PASSWORD="$(openssl rand -base64 32)"
-export LXD_ADDRESS="https://10.0.2.1:8443"
 
 # Loop through both example stacks
 STACK_DIRS=(
@@ -50,13 +49,18 @@ for STACK_DIR in "${STACK_DIRS[@]}"; do
   LXD_TRUST_TOKEN_VM_HOST=$(terraform output -raw maas_vm_host_token)
   cd $ROOT_DIR
 
-  # Export relevant environment variables for the stack deployment
+  # Export secrets for the stack deployment
   export LXD_TRUST_TOKEN
-  export LXD_PROJECT_MAAS_MACHINES="maas-system"
+
+  # Write the non-secret stack settings
+  cat > "$STACK_DIR/terragrunt.values.hcl" <<EOF
+lxd_address = "https://10.0.2.1:8443"
+lxd_project = "maas-system"
+EOF
 
   # If multi-node, reserve an ip address for the VIP.
   if [ "$(basename "$STACK_DIR")" = "multi-node" ]; then
-    export VIRTUAL_IP="10.0.2.210"
+    echo 'virtual_ip = "10.0.2.210"' >> "$STACK_DIR/terragrunt.values.hcl"
   fi
 
   echo "=========================================="
@@ -169,12 +173,18 @@ echo "=========================================="
 juju bootstrap localhost existing-controller
 juju add-model existing-maas
 
-# Extract the controller credentials and model UUID to feed the stack.
-export JUJU_CONTROLLER_ADDRESSES=$(juju show-controller existing-controller --format json | jq -r '.["existing-controller"].details["api-endpoints"] | join(",")')
-export JUJU_USERNAME=$(juju show-controller existing-controller --show-password --format json | jq -r '.["existing-controller"].account.user')
-export JUJU_PASSWORD=$(juju show-controller existing-controller --show-password --format json | jq -r '.["existing-controller"].account.password')
-export JUJU_CA_CERT=$(juju show-controller existing-controller --format json | jq -r '.["existing-controller"].details["ca-cert"]')
-export MODEL_UUID=$(juju show-model existing-maas --format json | jq -r '.[]."model-uuid"')
+# Extract the controller credentials and model UUID to feed the stack. The
+# password is a secret and goes through the environment; the rest is written to
+# the stack's terragrunt.values.hcl (jq emits JSON, which is valid HCL here).
+CONTROLLER_JSON=$(juju show-controller existing-controller --show-password --format json)
+export JUJU_PASSWORD=$(echo "$CONTROLLER_JSON" | jq -r '.["existing-controller"].account.password')
+MODEL_UUID=$(juju show-model existing-maas --format json | jq -r '.[]."model-uuid"')
+cat > examples/stacks/existing-model/terragrunt.values.hcl <<EOF
+juju_controller_addresses = $(echo "$CONTROLLER_JSON" | jq -c '.["existing-controller"].details["api-endpoints"]')
+juju_username             = $(echo "$CONTROLLER_JSON" | jq '.["existing-controller"].account.user')
+juju_ca_certificate       = $(echo "$CONTROLLER_JSON" | jq '.["existing-controller"].details["ca-cert"]')
+model_uuid                = "${MODEL_UUID}"
+EOF
 
 echo "Deploying into existing model: $MODEL_UUID"
 
